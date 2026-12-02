@@ -252,10 +252,19 @@ export function dayTitle(day) {
  *
  * The snapshot decides and never the live template, so editing a program does not change what
  * somebody was already told to do. `sessions` is expected oldest first, which is how the adapter
- * returns it ordered by `started_at`, and the last one is what the rotation advances from.
+ * returns it ordered by `started_at`.
  *
- * A last session on a day the snapshot no longer contains starts the rotation again at the first
- * day, which is the honest answer: the program it belonged to is not this one.
+ * The answer is the day trained longest ago, with a day never trained counting as longest of all
+ * and ties going to the trainer's order. It used to be the day after the last session in the
+ * trainer's order, which is the same answer for as long as the days are done in order and a wrong
+ * one forever after they are not. A client on Back/Chest, Shoulders, Legs who once did Legs second
+ * settled into Back/Chest, Legs, Shoulders, and from then on every Legs day was followed by a
+ * suggestion of Back/Chest, trained two sessions earlier, while Shoulders sat a full week overdue.
+ * Least recent follows the order a client actually keeps, and when that is the trainer's order it
+ * gives the same day the old rule did.
+ *
+ * Sessions on a day the snapshot no longer contains count for nothing, so a client whose history
+ * all belongs to another program starts this one at the first day.
  *
  * Returns null for a program with no days. Only a caller can decide what to show for that, and
  * the two that will need to (the logging screen and the program view) say different things.
@@ -263,9 +272,15 @@ export function dayTitle(day) {
 export function pickDay(snapshot, sessions) {
   const days = sortedDays(snapshot);
   if (!days.length) return null;
-  if (!sessions.length) return days[0];
 
-  const last = sessions[sessions.length - 1];
-  const position = days.findIndex((day) => day.day_index === last.day_index);
-  return days[(position + 1) % days.length];
+  // Position in the list stands in for time, since the list is already in time order and a
+  // position cannot fail to parse.
+  const lastDone = new Map();
+  sessions.forEach((session, position) => lastDone.set(session.day_index, position));
+
+  let pick = days[0];
+  for (const day of days) {
+    if ((lastDone.get(day.day_index) ?? -1) < (lastDone.get(pick.day_index) ?? -1)) pick = day;
+  }
+  return pick;
 }

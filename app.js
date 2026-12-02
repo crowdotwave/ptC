@@ -2635,7 +2635,7 @@ async function main() {
   // loses that tab. Everything logged is on disk, so what is actually missing after a reload is
   // only the app's memory of where it had got to, and the rows are enough to rebuild it.
   //
-  // Without this the reload was worse than starting over. pickDay advances from the last session,
+  // Without this the reload was worse than starting over. pickDay suggests the day trained longest ago,
   // and a session exists the moment the first set is logged, so coming back mid workout landed on
   // the next day of the split rather than the one being trained: back and chest turned into
   // shoulders. Choosing the right day again then rebuilt the plan from history that now included

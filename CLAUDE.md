@@ -484,8 +484,8 @@ Requirements:
   The screen says so on arrival, naming the day and the count, because the failure this fixes was
   not only landing on the wrong day, it was having no way to tell whether the session was still
   going.
-- `pickDay` advances the rotation from the last session, and a session exists the moment the first
-  set is logged. So anything that reloads mid workout has to check for an open session first, or
+- `pickDay` suggests the day trained longest ago (the trainer's order breaks ties, so a rotation
+  done in order still goes in order), and a session exists the moment the first set is logged. So anything that reloads mid workout has to check for an open session first, or
   back and chest becomes shoulders.
 - **The order of the lifts is the trainer's intent, not a queue.** A rack is taken or somebody is
   sitting on the machine, so the lift that comes next is routinely not the lift that can be done
