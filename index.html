@@ -187,6 +187,12 @@
       <div class="rest" id="rest" data-state="idle">
         <span class="rest__label" id="rest-label">Rest</span>
         <span class="rest__time num" id="rest-time" role="timer" aria-live="off">0:00</span>
+        <!-- Changes this rest and the rest after every later set of the same lift this session.
+             Never the program: the trainer's number is the trainer's. -->
+        <span class="rest__adjust">
+          <button type="button" class="button-secondary rest__adj" id="rest-less" aria-label="15 seconds less rest">&minus;15s</button>
+          <button type="button" class="button-secondary rest__adj" id="rest-more" aria-label="15 seconds more rest">+15s</button>
+        </span>
         <span class="rest__track" aria-hidden="true"><span class="rest__fill" id="rest-fill"></span></span>
       </div>
 

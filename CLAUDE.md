@@ -444,7 +444,14 @@ Requirements:
 - Rest timer starts automatically on set completion and is visible without scrolling. It does not
   survive the end of the session: the summary card replaces it rather than sharing a screen with
   it, because a countdown next to "Session logged" is telling somebody to get ready for a set that
-  does not exist. Undo brings the set back and the timer with it.
+  does not exist. Undo brings the set back and the timer with it. **It does not stop at the end of
+  the rest.** Past the planned rest the label reads "Total rest" and the clock counts up the whole
+  rest taken, in `--done` green, because how long somebody actually rested is the number they want
+  once the planned one is spent. One number only: a version that also printed the plan and the
+  overage beside it was unreadable at arm's length. **The rest can be changed mid rest**,
+  fifteen seconds a tap on the bar itself, and the change carries to every later rest on that slot
+  for the session, the stepper carry rule applied to the clock. It is never written back:
+  `rest_seconds` is the trainer's. `js/rest.js` owns the arithmetic.
 - **A hold is timed by the app, not by the client's head.** On a `time_hold` lift the log action
   reads Start hold, and the seconds stepper above it is the goal for this hold, prefilled like any
   other count. The press gives three seconds to get into position, then the clock counts UP, never
@@ -805,8 +812,8 @@ Constraints:
   survived grey, teal, and violet without another token moving.
 - There is exactly one green MEANING, `--done`, and it marks a finished session. Emerald
   as normally drawn sits near 158 degrees, which is 32 off `--accent-data` and identical to it in
-  luminance, so this is pulled to 147 for 43 degrees of separation and then fenced in: never the
-  rest timer, never a chart, never the record. Even where it does share a screen with cyan, what
+  luminance, so this is pulled to 147 for 43 degrees of separation and then fenced in: never a
+  running rest timer, never a chart, never the record. Even where it does share a screen with cyan, what
   separates them is size, position, a bordered card and the word "logged", not the hue. A session
   that ended empty is not a success and keeps the neutral card. Before adding a fifth hue, check
   what it will sit next to and measure it, which is the step that was skipped when the ground
@@ -814,8 +821,11 @@ Constraints:
 - **The fourth place is a hold that has reached its goal.** The hold timer's numerals, track and
   edge turn `--done` the moment the goal is passed, with a one shot burst. That is the same claim
   the summary card makes, the thing asked for has happened, arriving on the one timer that has a
-  goal to reach, and it was asked for by the person training on it. What it is NOT: the rest timer,
-  the EMOM clock, or a hold still climbing, which all stay cyan. `--done` and `--accent-data`
+  goal to reach, and it was asked for by the person training on it. What it is NOT: a rest still
+  counting down, the EMOM clock, or a hold still climbing, which all stay cyan. **The fifth place is
+  a rest that has run past its plan**, the same claim again (the rest asked for has happened), asked
+  for by the person training on it, with the label turning to "Total rest" so colour is not the
+  only signal. `--done` and `--accent-data`
   measure identical in luminance, so the numerals change colour without losing any contrast, and
   the words on the line and the burst say it too, so colour is never the only signal.
 - **That fence is a claim, not a token count, and it now covers three places.** The emerald also
@@ -833,7 +843,7 @@ Constraints:
   which was the only hue the split palette had left in the greens and which lands on olive at the
   luminance ceiling those faces live under. The two greens never share a screen, since the summary
   card is on the logging screen and the grid is on progress. What is still barred is unchanged:
-  no green on a chart, on the rest timer, or on a record. The arithmetic is under `--split-2-face`.
+  no green on a chart, on a rest still counting down, or on a record. The arithmetic is under `--split-2-face`.
 - Raised surfaces carry a fall of light, top lit, via `--surface-raised-shade` and
   `--surface-raised-rim`. A gradient on a surface that holds mid set text always runs downward
   from the token value, never upward, because the token value is already the contrast ceiling.

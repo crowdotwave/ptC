@@ -38,6 +38,7 @@ import { FEELINGS, composeNote, parseNote } from './js/feel.js';
 import { NO_PROGRAM_YET } from './js/program-view.js';
 import { publishSync } from './js/sync-status.js';
 import { trackFill } from './js/track.js';
+import { restReading, adjustedRest, clockText, REST_MIN_SECONDS, REST_MAX_SECONDS } from './js/rest.js';
 import { isPending, overviewRows, renderOverview, positionLine, liftRuns } from './js/workout-view.js';
 import { swappedItem, programmed, swapSlot, swapsFromRows, recentSwaps, swapChoices } from './js/swap.js';
 import { ISO_LEAD_MS, isoMarks, isoReading, isoSeconds, isoClock, isoLine, isoSparks } from './js/iso.js';
@@ -85,6 +86,8 @@ const ui = {
   restFill: el('rest-fill'),
   restLabel: el('rest-label'),
   restTime: el('rest-time'),
+  restLess: el('rest-less'),
+  restMore: el('rest-more'),
   undo: el('undo'),
   typeToggle: el('type-toggle'),
   skip: el('skip'),
@@ -174,6 +177,8 @@ const state = {
   reps: 5,
   restEndsAt: 0,
   restTotal: 0,
+  restStartedAt: 0,
+  restSlot: null,
   restHandle: null,
   typing: false,
   // The clock-led day, or null for every other day. Held as one object so that leaving the day
@@ -972,9 +977,17 @@ function shortDate(iso) {
 
 // ------------------------------------------------------------------ rest timer
 
-function startRest(seconds) {
-  state.restTotal = seconds;
-  state.restEndsAt = Date.now() + seconds * 1000;
+// A rest changed on the rest bar, by program slot, for the rest of this session. Somebody who
+// wants three minutes between heavy squats wants it after every squat set, not just the next one,
+// which is the stepper carry rule applied to the clock. It is never written anywhere: the
+// trainer's rest_seconds stays what the trainer set.
+const restChosen = new Map();
+
+function startRest(seconds, slot = null) {
+  state.restSlot = slot;
+  state.restTotal = (slot && restChosen.get(slot)) || seconds;
+  state.restStartedAt = Date.now();
+  state.restEndsAt = state.restStartedAt + state.restTotal * 1000;
   if (state.restHandle) clearInterval(state.restHandle);
   state.restHandle = setInterval(tickRest, 250);
   tickRest();
@@ -985,29 +998,37 @@ function stopRest() {
   state.restHandle = null;
   state.restEndsAt = 0;
   state.restTotal = 0;
+  state.restSlot = null;
   ui.rest.dataset.state = 'idle';
   ui.restLabel.textContent = 'Rest';
   ui.restTime.textContent = '0:00';
   ui.restFill.style.transform = trackFill(0);
 }
 
-// Reads the wall clock rather than counting ticks, so a backgrounded tab comes back correct.
-function tickRest() {
-  const remaining = Math.max(0, state.restEndsAt - Date.now());
-  const seconds = Math.ceil(remaining / 1000);
-  ui.restTime.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-  ui.restFill.style.transform = trackFill(state.restTotal ? (remaining / (state.restTotal * 1000)) * 100 : 0);
+/** One tap on the rest bar: this rest gets longer or shorter, and so does every later one on the lift. */
+function changeRest(direction) {
+  if (!state.restTotal) return;
+  state.restTotal = adjustedRest(state.restTotal, direction);
+  state.restEndsAt = state.restStartedAt + state.restTotal * 1000;
+  if (state.restSlot) restChosen.set(state.restSlot, state.restTotal);
+  tickRest();
+}
 
-  if (remaining <= 0) {
-    clearInterval(state.restHandle);
-    state.restHandle = null;
-    ui.rest.dataset.state = 'ready';
-    ui.restLabel.textContent = 'Ready';
-    ui.restTime.textContent = 'Go';
-  } else {
-    ui.rest.dataset.state = 'running';
-    ui.restLabel.textContent = 'Rest';
-  }
+// Reads the wall clock rather than counting ticks, so a backgrounded tab comes back correct. It
+// keeps ticking past the end of the rest, counting up the whole rest taken, until the next set
+// starts a new one or the session ends.
+function tickRest() {
+  const reading = restReading({
+    startedAt: state.restStartedAt,
+    totalSeconds: state.restTotal,
+    now: Date.now(),
+  });
+  ui.rest.dataset.state = reading.state;
+  ui.restTime.textContent = clockText(reading.seconds);
+  ui.restFill.style.transform = trackFill(reading.fill);
+  ui.restLabel.textContent = reading.state === 'running' ? 'Rest' : 'Total rest';
+  ui.restLess.disabled = state.restTotal <= REST_MIN_SECONDS;
+  ui.restMore.disabled = state.restTotal >= REST_MAX_SECONDS;
 }
 
 // ------------------------------------------------------------------ the hold timer
@@ -1635,7 +1656,7 @@ function logSet({ count = null } = {}) {
   // No rest on a past day. Nobody is resting between sets they are typing in from memory.
   // And none between the halves of a superset round, which is the point of a superset: the rest is
   // after the round, and it is the rest the trainer set on the lift that closed it.
-  if (next && !state.past && move.rest) startRest(entry.item.rest_seconds);
+  if (next && !state.past && move.rest) startRest(entry.item.rest_seconds, entry.item.id);
   else stopRest();
   exitTypingMode();
   clearNotice();
@@ -2338,6 +2359,8 @@ function wire() {
   ui.skip.addEventListener('click', skipExercise);
   ui.end.addEventListener('click', endSession);
   ui.addSet.addEventListener('click', addSet);
+  ui.restLess.addEventListener('click', () => changeRest(-1));
+  ui.restMore.addEventListener('click', () => changeRest(1));
 
   // The chip is its own close control, which is why the panel carries no second one. The day
   // stays named and the glyph turns over, so the thing that opened it is where the eye already is.

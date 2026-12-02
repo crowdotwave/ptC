@@ -74,6 +74,7 @@ import { swappedItem, programmed, swapSlot, swapsFromRows, recentSwaps, swapChoi
 import { ISO_LEAD_MS, isoMarks, isoReading, isoSeconds, isoClock, isoLine, isoSparks } from './js/iso.js';
 import { PAST_DAYS, pastDayFrom, pastWindow, noonOn, resumeAnchor, shiftedClock, sessionsBefore, assignmentOn } from './js/past.js';
 import { latestAssignment } from './js/snapshot.js';
+import { restReading, adjustedRest, clockText, REST_MIN_SECONDS, REST_MAX_SECONDS } from './js/rest.js';
 
 const results = [];
 
@@ -6751,6 +6752,48 @@ test('the history list offers edit to the client and not to anyone reading', () 
   ok(!renderHistory([entry], { discard: false }).includes('index.html?session'), 'a trainer cannot write it');
 });
 
+// ------------------------------------------------------------------ the rest timer
+
+test('a running rest counts down what is left and drains the track', () => {
+  const r = restReading({ startedAt: 0, totalSeconds: 120, now: 30_000 });
+  eq(r.state, 'running');
+  eq(r.seconds, 90);
+  eq(r.fill, 75);
+});
+
+test('past the end the rest counts up the whole time taken, and how far over', () => {
+  const r = restReading({ startedAt: 0, totalSeconds: 120, now: 143_400 });
+  eq(r.state, 'ready');
+  eq(r.seconds, 143, 'the total rest, not a frozen Go');
+  eq(r.over, 23);
+  eq(r.fill, 0);
+  eq(restReading({ startedAt: 0, totalSeconds: 120, now: 120_000 }).state, 'ready', 'zero left is over');
+});
+
+test('a locked phone comes back to the right reading, since nothing is counted', () => {
+  eq(restReading({ startedAt: 1_000, totalSeconds: 60, now: 1_000 + 10 * 60_000 }).seconds, 600);
+});
+
+test('the rest buttons move fifteen seconds and stay inside the bounds', () => {
+  eq(adjustedRest(90, 1), 105);
+  eq(adjustedRest(90, -1), 75);
+  eq(adjustedRest(REST_MIN_SECONDS, -1), REST_MIN_SECONDS);
+  eq(adjustedRest(REST_MAX_SECONDS, 1), REST_MAX_SECONDS);
+});
+
+test('a longer rest picked after the end puts the countdown back', () => {
+  const total = adjustedRest(adjustedRest(60, 1), 1);
+  const r = restReading({ startedAt: 0, totalSeconds: total, now: 70_000 });
+  eq(r.state, 'running');
+  eq(r.seconds, 20);
+});
+
+test('durations read as minutes and seconds', () => {
+  eq(clockText(0), '0:00');
+  eq(clockText(65), '1:05');
+  eq(clockText(600), '10:00');
+});
+
 // ------------------------------------------------------------------ report
 
 await Promise.all(pending);
@@ -6774,3 +6817,4 @@ summary.dataset.state = failed.length ? 'fail' : 'ok';
 
 // Read by the browser tooling so a failure is never something anyone has to eyeball.
 window.__testResults = { passed, failed: failed.length, failures: failed };
+

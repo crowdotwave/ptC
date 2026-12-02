@@ -102,6 +102,7 @@ const SHELL = [
   'js/progression.js',
   'js/rehearse.js',
   'js/remote.js',
+  'js/rest.js',
   'js/schema.js',
   'js/seed.js',
   'js/session-readout.js',
