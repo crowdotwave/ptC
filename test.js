@@ -1125,13 +1125,26 @@ test('a client with no history opens on the first day', () => {
   eq(pickDay(frozen, []).day_index, 0);
 });
 
-test('the rotation advances from the last session and wraps', () => {
+test('a rotation done in order advances one day at a time and wraps', () => {
   eq(pickDay(frozen, [onDay(0)]).day_index, 1, 'day 0 leads to day 1');
   eq(pickDay(frozen, [onDay(1)]).day_index, 0, 'the end of the rotation wraps to the start');
 });
 
-test('only the most recent session decides, whatever came before it', () => {
+test('the day trained longest ago comes next, however often the other was repeated', () => {
   eq(pickDay(frozen, [onDay(1), onDay(1), onDay(0)]).day_index, 1);
+});
+
+test('a rotation trained in its own order suggests the day trained longest ago', () => {
+  // Back/Chest, Shoulders, Legs in the program, done as Back/Chest, Legs, Shoulders from the
+  // second session on. After Legs the old rule said Back/Chest; Shoulders is the one overdue.
+  const three = buildSnapshot({
+    ...program,
+    days: [0, 1, 2].map((i) => tday(`three-${i}`, i)),
+  });
+  eq(pickDay(three, [0, 2, 1, 0, 2].map(onDay)).day_index, 1);
+  eq(pickDay(three, [0, 2, 1, 0, 2, 1].map(onDay)).day_index, 0, 'and Back/Chest after Shoulders');
+  eq(pickDay(three, [0, 1, 2, 0].map(onDay)).day_index, 1, 'in order it is still the next day');
+  eq(pickDay(three, [0, 2].map(onDay)).day_index, 1, 'a day never trained comes first');
 });
 
 test('a session on a day this program no longer has starts the rotation again', () => {

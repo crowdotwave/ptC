@@ -31,8 +31,8 @@ import { nextAfter } from './superset.js';
  *
  * A discarded session is not a session with nothing in it, and the difference is the reason
  * `discarded_at` exists rather than the app inferring emptiness from the set rows. Two places
- * cannot tell them apart from the rows alone: `pickDay` advances the rotation from the last
- * session, and the consistency grid draws a filled cell for one. Both would go on treating a
+ * cannot tell them apart from the rows alone: `pickDay` reads which day each session
+ * was, and the consistency grid draws a filled cell for one. Both would go on treating a
  * thrown away workout as a workout that happened.
  *
  * Every read of `sessions` outside the history list goes through here or through `loadSessions`.
@@ -46,7 +46,7 @@ export function live(sessions) {
 /**
  * Every session that still happened, for one client, oldest first.
  *
- * Oldest first because `pickDay` reads the last one, and ordering that in the caller is exactly
+ * Oldest first because `pickDay` reads the order, and ordering that in the caller is exactly
  * the kind of thing that gets it right on three screens and wrong on the fourth.
  */
 export async function loadSessions(storage, clientId) {
