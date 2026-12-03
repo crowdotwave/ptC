@@ -37,6 +37,9 @@ import { openSession, replaySession, loadSessions } from './js/session.js';
 import { FEELINGS, composeNote, parseNote } from './js/feel.js';
 import { NO_PROGRAM_YET } from './js/program-view.js';
 import { publishSync } from './js/sync-status.js';
+import { buildProgression } from './js/progression.js';
+import { renderOverloadChart, renderRepsChart, renderHoldChart } from './js/charts.js';
+import { overloadHeadline, overloadCaption, renderOverloadList } from './js/overload-view.js';
 import { trackFill } from './js/track.js';
 import { restReading, adjustedRest, clockText, REST_MIN_SECONDS, REST_MAX_SECONDS } from './js/rest.js';
 import { isPending, overviewRows, renderOverview, positionLine, liftRuns } from './js/workout-view.js';
@@ -122,6 +125,15 @@ const ui = {
   swapSearch: el('swap-search'),
   swapList: el('swap-list'),
   swapCancel: el('swap-cancel'),
+  chartOpen: el('chart-open'),
+  liftchart: el('liftchart'),
+  liftchartTitle: el('liftchart-title'),
+  liftchartValue: el('liftchart-value'),
+  liftchartPlot: el('liftchart-plot'),
+  liftchartCaption: el('liftchart-caption'),
+  liftchartList: el('liftchart-list'),
+  liftchartAll: el('liftchart-all'),
+  liftchartClose: el('liftchart-close'),
   rehearseBar: el('rehearse-bar'),
   rehearseWhat: el('rehearse-what'),
 };
@@ -170,6 +182,10 @@ const state = {
   // to before. A state of the screen like the overview, never a layer over it.
   swapping: false,
   swapQuery: '',
+  // The lift's progress panel, open or not, and the progression it draws, which is read when it
+  // opens rather than kept: the session being logged is part of it and grows with every set.
+  charting: false,
+  chartData: null,
   swapRecent: [],
   // Placeholder only. Every real value comes from history or from js/prefill.js before the
   // first render, so nothing this file invents ever reaches a stepper.
@@ -474,6 +490,14 @@ function render() {
   // other one is in it.
   paintNotice();
 
+  // The chart button rides on the set line, so it is there whenever a lift is.
+  ui.chartOpen.hidden = !entry || isEmomDay();
+  // Another panel opening takes the screen from the chart, never shares it.
+  if (state.swapping || state.overview || !entry || isEmomDay()) state.charting = false;
+  ui.chartOpen.setAttribute('aria-expanded', String(state.charting));
+  ui.chartOpen.classList.toggle('is-open', state.charting);
+  ui.liftchart.hidden = !state.charting;
+
   // Before the overview, because the chooser is opened from inside it and replaces it.
   ui.swapper.hidden = !state.swapping;
   if (state.swapping) {
@@ -483,6 +507,11 @@ function render() {
 
   if (state.overview) {
     renderOverviewPanel();
+    return;
+  }
+
+  if (state.charting) {
+    renderLiftChart();
     return;
   }
 
@@ -1814,6 +1843,81 @@ function openOverview() {
   if (first) first.focus();
 }
 
+// ------------------------------------------------------------------ the lift's chart
+
+/**
+ * Opens this lift's progressive overload in place of the controls.
+ *
+ * Reads through the adapter and builds with js/progression.js exactly as the progress screen does,
+ * so the two cannot disagree about what counts. The session being logged is included: a set done a
+ * minute ago is the newest point, which is the comparison somebody opened this for.
+ */
+async function openLiftChart() {
+  const entry = currentEntry();
+  if (!entry || isEmomDay()) return;
+  const exerciseId = entry.item.exercise_id;
+  const sessions = await loadSessions(state.storage, state.client.id);
+  const assignments = await state.storage.query('assignments', { client_id: state.client.id });
+  const setLogs = await state.storage.query('set_logs', { exercise_id: exerciseId });
+  state.chartData = buildProgression({ setLogs, sessions, assignments, exerciseId });
+  state.overview = false;
+  state.swapping = false;
+  state.charting = true;
+  exitTypingMode();
+  render();
+  ui.liftchartClose.focus({ preventScroll: true });
+}
+
+function closeLiftChart({ focus = false } = {}) {
+  if (!state.charting) return;
+  state.charting = false;
+  render();
+  if (focus) ui.chartOpen.focus();
+}
+
+function renderLiftChart() {
+  const data = state.chartData;
+  ui.done.hidden = true;
+  ui.emomHost.hidden = true;
+  ui.overview.hidden = true;
+  ui.controls.hidden = true;
+  ui.rest.hidden = state.restTotal === 0;
+  ui.target.hidden = true;
+  ui.lastTime.hidden = true;
+  ui.prChip.hidden = true;
+  ui.screen.classList.remove('is-emom');
+  ui.screen.classList.add('is-overview');
+  if (!data) return;
+
+  // Leaving for the whole history ends a rehearsal, and a rehearsal has no history to show.
+  ui.liftchartAll.hidden = !ui.rehearseBar.hidden;
+  ui.liftchartAll.href = `progress.html?lift=${encodeURIComponent(data.exerciseId)}`;
+
+  ui.liftchartList.innerHTML = '';
+  if (data.kind === 'load' && data.overload.series.length) {
+    ui.liftchartTitle.textContent = 'Progressive overload';
+    ui.liftchartValue.textContent = `Last ${overloadHeadline(data.overload)}`;
+    renderOverloadChart(ui.liftchartPlot, data, { height: 232, last: 12 });
+    ui.liftchartCaption.textContent = overloadCaption(data.overload);
+    ui.liftchartList.innerHTML = renderOverloadList(data.overload, { limit: 3 });
+    return;
+  }
+
+  // No load on the bar, so the rep count or the hold is the whole story, as on Progress.
+  const hold = data.kind === 'hold';
+  const view = hold ? data.hold : data.reps;
+  ui.liftchartTitle.textContent = hold ? 'Longest hold' : 'Top set reps';
+  ui.liftchartValue.textContent = view.change ? `${Math.round(view.change.last)}${hold ? 's' : ' reps'}` : '';
+  if (view.series.length) {
+    (hold ? renderHoldChart : renderRepsChart)(ui.liftchartPlot, data, { height: 200 });
+    ui.liftchartCaption.textContent =
+      view.series.length === 1 ? 'First session logged. Next time, beat this.' : `${view.series.length} sessions logged.`;
+  } else {
+    ui.liftchartPlot.innerHTML = '';
+    ui.liftchartCaption.textContent = 'Nothing logged for this lift yet. Your first set starts the chart.';
+  }
+}
+
 function closeOverview({ render: repaint = true, focus = false } = {}) {
   if (!state.overview) return;
   state.overview = false;
@@ -2374,6 +2478,12 @@ function wire() {
     if (row) jumpTo(Number(row.dataset.jump));
   });
 
+  ui.chartOpen.addEventListener('click', () => {
+    if (state.charting) closeLiftChart();
+    else openLiftChart();
+  });
+  ui.liftchartClose.addEventListener('click', () => closeLiftChart({ focus: true }));
+
   ui.swapOpen.addEventListener('click', openSwapper);
   ui.swapCancel.addEventListener('click', () => closeSwapper({ focus: true }));
   ui.swapSearch.addEventListener('input', () => {
@@ -2393,6 +2503,10 @@ function wire() {
   // Escape closes the panel, because a mode that can be entered by mistake has to be leavable
   // without hunting. Nothing else on this screen listens for a key, so there is nothing to fight.
   document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && state.charting) {
+      closeLiftChart({ focus: true });
+      return;
+    }
     if (event.key === 'Escape' && state.swapping) {
       closeSwapper({ focus: true });
       return;

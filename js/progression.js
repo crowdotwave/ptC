@@ -295,6 +295,7 @@ export function buildProgression({ setLogs = [], sessions = [], assignments = []
       change: changeBetween(working.filter((p) => p.topHold !== null).map((p) => p.topHold)),
     },
     repsAtLoad: buildRepsAtLoad(currentBlockPoints),
+    overload: buildOverload(points),
     kind,
     // Which altitude leads.
     //
@@ -413,5 +414,77 @@ function buildRepsAtLoad(blockPoints) {
     lines: shown,
     hiddenCount: lines.length - shown.length,
     evidence: evidenceLevel(Math.max(0, ...shown.map((l) => l.points.length))),
+  };
+}
+
+/** Two loads closer than this are the same load: a pound converted to kilograms and back drifts. */
+const SAME_LOAD_KG = 0.05;
+
+/**
+ * Progressive overload, session by session: the heaviest working weight, the reps done at it, and
+ * the total work.
+ *
+ * These are the three numbers somebody reads progressive overload off, and the other views only
+ * hand them over sideways. Estimated 1RM folds weight and reps into one number nobody lifted, and
+ * volume says how much without saying at what. So each point carries the actual weight that was on
+ * the bar and the actual reps, as logged.
+ *
+ * The top set is the heaviest prescribed working set, and its reps are the most done at that
+ * weight that session. Prescribed only, for the reason the strength line gives: a max single
+ * added beyond the plan is not the working weight. Volume counts every set performed, prescribed
+ * and added, because the question this view asks is how much work the session held.
+ *
+ * `beat` says what moved against the last working session, in order of what a lifter cares about
+ * first: more weight, then more reps at the same weight, then more total work. A deload never
+ * beats anything and is never the thing beaten, since a planned back off week is not the bar.
+ */
+export function buildOverload(points) {
+  const series = [];
+  let previous = null;
+  for (const point of points) {
+    const loaded = point.rows.filter((r) => Number.isFinite(r.reps) && r.reps > 0 && r.weight_kg > 0);
+    if (!loaded.length) continue;
+    const weightKg = Math.max(...loaded.map((r) => r.weight_kg));
+    const atTop = loaded.filter((r) => Math.abs(r.weight_kg - weightKg) < SAME_LOAD_KG);
+    const reps = Math.max(...atTop.map((r) => r.reps));
+    const volumeKg = point.prescribed + point.extra;
+
+    let beat = null;
+    if (previous && !point.isDeload) {
+      const heavier = weightKg - previous.weightKg >= SAME_LOAD_KG;
+      const same = Math.abs(weightKg - previous.weightKg) < SAME_LOAD_KG;
+      if (heavier) beat = 'weight';
+      else if (same && reps > previous.reps) beat = 'reps';
+      else if (weightKg - previous.weightKg > -SAME_LOAD_KG && volumeKg > previous.volumeKg) beat = 'volume';
+    }
+
+    const entry = {
+      sessionId: point.sessionId,
+      date: point.date,
+      day: point.day,
+      blockIndex: point.blockIndex,
+      isDeload: point.isDeload,
+      weightKg,
+      reps,
+      setsAtTop: atTop.length,
+      sets: loaded.map((r) => ({ weightKg: r.weight_kg, reps: r.reps })),
+      prescribedKg: point.prescribed,
+      extraKg: point.extra,
+      volumeKg,
+      beat,
+    };
+    series.push(entry);
+    if (!point.isDeload) previous = entry;
+  }
+
+  const working = series.filter((p) => !p.isDeload);
+  // Compared against the session before, not the first one ever, because that is the question
+  // somebody standing at the rack has: did I do more than last time.
+  const recent = working.slice(1).slice(-8);
+  return {
+    series,
+    evidence: evidenceLevel(working.length),
+    beaten: recent.filter((p) => p.beat).length,
+    compared: recent.length,
   };
 }

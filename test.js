@@ -764,6 +764,29 @@ test('one unchanged load across a block is a single line, not an empty chart', (
   eq(p.repsAtLoad.evidence, 'trend');
 });
 
+// Progressive overload reads the weight that was on the bar and the reps done at it, and says
+// what moved against the session before: weight first, then reps at the same weight, then work.
+test('overload carries the heaviest set as lifted and what it beat', () => {
+  const days = ['2026-07-01', '2026-07-08', '2026-07-15', '2026-07-22'];
+  const sessions = days.map((d, i) => sess(`s${i}`, d));
+  const logs = [
+    row({ session_id: 's0', weight_kg: 60, reps: 8 }),
+    row({ session_id: 's0', set_index: 1, weight_kg: 60, reps: 7 }),
+    row({ session_id: 's1', weight_kg: 60, reps: 9 }),
+    row({ session_id: 's2', weight_kg: 62.5, reps: 6 }),
+    row({ session_id: 's2', set_index: 1, weight_kg: 50, reps: 10 }),
+    row({ session_id: 's3', weight_kg: 62.5, reps: 5 }),
+  ];
+  const p = buildProgression({ setLogs: logs, sessions, assignments: [assign('a1', '2026-07-01')], exerciseId: 'squat' });
+  const o = p.overload;
+  eq(o.series.map((x) => x.weightKg), [60, 60, 62.5, 62.5], 'the heaviest working weight, not an estimate');
+  eq(o.series.map((x) => x.reps), [8, 9, 6, 5], 'the reps done at that weight');
+  eq(o.series.map((x) => x.beat), [null, 'reps', 'weight', null]);
+  eq(o.series[0].volumeKg, 60 * 8 + 60 * 7);
+  eq(o.beaten, 2);
+  eq(o.compared, 3);
+});
+
 test('reps at load reads the top set of that load in a session', () => {
   const sessions = [sess('s1', '2026-07-01')];
   const logs = [

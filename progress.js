@@ -37,7 +37,9 @@ import {
   renderRepsChart,
   renderHoldChart,
   renderSessionVolumeChart,
+  renderOverloadChart,
 } from './js/charts.js';
+import { overloadHeadline, overloadCaption, renderOverloadList } from './js/overload-view.js';
 import { buildSessionVolume } from './js/session-volume.js';
 
 const el = (id) => document.getElementById(id);
@@ -244,26 +246,26 @@ function render() {
       ).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
     : 'No sessions on this lift yet.';
 
-  const loaded = data.kind === 'load';
+  const loaded = data.kind === 'load' && data.overload.series.length > 0;
 
-  // First slot: what this lift is actually measured by. Volume for a loaded lift, the rep count
-  // for a bodyweight one, seconds for a hold.
-  const lead = loaded
-    ? { title: 'Volume per session', render: renderVolumeChart, view: data.volume, format: volumeLabel, key: 'volume' }
-    : leadFor(data);
-  setCopy('lead-title', lead.title);
-  setCopy('lead-value', lead.view.change ? lead.format(lead.view.change.last) : '');
-  lead.render(el('lead-plot'), data, { focus });
-  const extraTotal = data.points.reduce((t, p) => t + p.extra, 0);
-  setCopy(
-    'lead-caption',
-    captionFor(lead.key ?? data.leadView, data) +
-      // Naming the band as well as the number. The bar is stacked, prescribed under added, and
-      // the pale top segment is the only thing on this card with no label of its own.
-      (loaded && extraTotal > 0
-        ? ` Plus ${volumeLabel(extraTotal)} you added beyond the plan, drawn as the pale band on each bar.`
-        : ''),
-  );
+  // First slot: what this lift is actually measured by. For a loaded lift that is progressive
+  // overload: the weight on the bar, the reps at it, and the volume they add up to, on one card,
+  // because those are the three numbers somebody reads overload off and no other view hands over
+  // the first two as they were lifted. The rep count for a bodyweight lift, seconds for a hold.
+  el('lead-list').innerHTML = '';
+  if (loaded) {
+    setCopy('lead-title', 'Progressive overload');
+    setCopy('lead-value', overloadHeadline(data.overload));
+    renderOverloadChart(el('lead-plot'), data, { focus });
+    setCopy('lead-caption', overloadCaption(data.overload));
+    el('lead-list').innerHTML = renderOverloadList(data.overload, { limit: 4 });
+  } else {
+    const lead = leadFor(data);
+    setCopy('lead-title', lead.title);
+    setCopy('lead-value', lead.view.change ? lead.format(lead.view.change.last) : '');
+    lead.render(el('lead-plot'), data, { focus });
+    setCopy('lead-caption', captionFor(data.leadView, data));
+  }
 
   // Reps at load and estimated 1RM are both load only. Without load, volume computes to a row
   // of zeroes and an estimated 1RM does not exist, so the slots go away rather than showing a
@@ -932,7 +934,11 @@ async function main() {
     return;
   }
 
-  await selectExercise(state.liftList[0].id);
+  // ?lift= is the chart panel on the logging screen asking for the lift somebody was just looking
+  // at. Ignored when this client has no such lift, which a stale link can produce.
+  const asked = new URLSearchParams(location.search).get('lift');
+  const start = state.liftList.find((lift) => lift.id === asked) ?? state.liftList[0];
+  await selectExercise(start.id);
 
   // Charts measure their container, so a resize needs a redraw rather than a stretch.
   let resizeTimer = null;
