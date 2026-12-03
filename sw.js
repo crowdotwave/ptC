@@ -79,6 +79,7 @@ const SHELL = [
   'js/auth.js',
   'js/boot.js',
   'js/charts.js',
+  'js/overload-view.js',
   'js/consistency-view.js',
   'js/consistency.js',
   'js/countdown.js',

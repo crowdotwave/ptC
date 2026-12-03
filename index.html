@@ -60,6 +60,18 @@
              two lines and pushes this screen into scrolling, which it must never do. -->
         <div class="context__row">
           <p class="context__set num" id="set-position">&nbsp;</p>
+          <!-- This lift's progress, opened in place. Under 40px of ink on a row that is already a
+               tap target tall, so it costs the screen no height. A between sets glance with the
+               other hand, like the day chip, never a mid set control. -->
+          <button class="chartjump" type="button" id="chart-open" hidden aria-expanded="false"
+                  aria-controls="liftchart" aria-label="Progress chart for this lift">
+            <svg class="chartjump__glyph" viewBox="0 0 24 24" aria-hidden="true" fill="none"
+                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path class="chartjump__bars" d="M5 20v-4M10 20v-6M15 20v-5M20 20v-9" />
+              <path class="chartjump__line" d="M4 11l5-4 5 3 6-6" />
+              <circle class="chartjump__dot" cx="20" cy="4" r="1.6" />
+            </svg>
+          </button>
         </div>
         <p class="context__target" id="target">&nbsp;</p>
         <p class="context__last num" id="last-time">&nbsp;</p>
@@ -178,6 +190,28 @@
         </div>
         <div class="worknav__foot">
           <button type="button" class="button-secondary" id="swap-cancel">Keep this lift</button>
+        </div>
+      </section>
+
+      <!-- This lift's progressive overload, without leaving the set. A state of the screen like the
+           panels above, not a layer over it: no focus trap, no z-index, escape to close, and the
+           rest timer stays below it and keeps running. The lift's name is the heading above, so
+           the card says what it shows rather than which lift. -->
+      <section class="worknav liftchart" id="liftchart" hidden aria-label="Progress for this lift">
+        <div class="worknav__scroll">
+          <div class="chart">
+            <div class="chart__head">
+              <p class="chart__title" id="liftchart-title">Progressive overload</p>
+              <span class="chart__value num" id="liftchart-value"></span>
+            </div>
+            <div id="liftchart-plot"></div>
+            <p class="chart__caption" id="liftchart-caption"></p>
+            <div id="liftchart-list"></div>
+          </div>
+        </div>
+        <div class="worknav__foot">
+          <a class="button-secondary liftchart__all" id="liftchart-all" href="progress.html">All history</a>
+          <button type="button" class="button-secondary" id="liftchart-close">Back to the set</button>
         </div>
       </section>
 

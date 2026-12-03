@@ -757,3 +757,148 @@ export function renderRepsAtLoadChart(container, progression, { height = 156, fo
   out += '</svg>';
   container.innerHTML = out;
 }
+
+// ------------------------------------------------------------------ progressive overload
+
+/** Five figure volumes as 3.2k on an axis, where five digits would eat the left margin. */
+const compactNum = (v) => (Math.abs(v) >= 1000 ? `${axisNum(Math.round(v / 100) / 10)}k` : axisNum(v));
+
+/**
+ * The weight on the bar, the reps done at it, and the work in the session, on one card.
+ *
+ * Two panels sharing one x axis rather than two y axes on one panel. A line and bars over each
+ * other with a scale on each side invites reading the line against the wrong scale, and the
+ * crossing points it draws mean nothing. Stacked, each panel has one scale, and a session is one
+ * column through both: what was on the bar above, how much work it added up to below.
+ *
+ *   top     the heaviest working set, as a line, with the reps done at that weight printed over
+ *           every point there is room for. This is the actual weight and the actual reps, never
+ *           an estimate
+ *   bottom  volume per session, zero based like every bar in this file, prescribed under added
+ *
+ * One slot per session rather than a calendar, same as the work per session chart: a week off is
+ * not progress or its absence, and a gap for it only pushes the sessions either side apart.
+ *
+ * What moved is drawn in weight, never in hue alone. A session that beat the one before gets the
+ * heavy --progress stroke into it and a larger dot, and the caption under the card says it in
+ * words. A deload is dashed and square, as everywhere.
+ */
+export function renderOverloadChart(container, progression, { height = 252, focus = null, last = Infinity } = {}) {
+  container.innerHTML = '';
+  // `last` keeps the newest sessions only, for the logging screen's panel, where the question is
+  // the last few weeks rather than the last year.
+  const series = (progression.overload?.series ?? []).slice(-last);
+  if (!series.length) return;
+
+  const width = widthOf(container);
+  const pad = { top: 36, right: 16, bottom: 24, left: 46 };
+  const gap = 28;
+  const plotW = width - pad.left - pad.right;
+  const inner = height - pad.top - pad.bottom - gap;
+  const weightH = Math.round(inner * 0.6);
+  const volH = inner - weightH;
+  const wTop = pad.top;
+  const wBase = wTop + weightH;
+  const vTop = wBase + gap;
+  const vBase = vTop + volH;
+
+  const n = series.length;
+  const slot = plotW / n;
+  const cx = (i) => pad.left + slot * (i + 0.5);
+
+  // Display units from here down. Nothing below this line is in kilograms.
+  const weightOf = (p) => toDisplay(p.weightKg);
+  const weights = series.map(weightOf);
+  const lo = Math.min(...weights);
+  const hi = Math.max(...weights);
+  const margin = Math.max((hi - lo) * 0.15, 2.5);
+  const wAxis = axisTicks(lo - margin, hi + margin, { target: 3 });
+  const wy = linear(wAxis.domain, [wBase, wTop]);
+
+  const vMax = Math.max(...series.map((p) => toDisplay(p.volumeKg)), 1);
+  const vAxis = axisTicks(0, vMax, { target: 2 });
+  const vy = linear(vAxis.domain, [vBase, vTop]);
+
+  let out = svgOpen(width, height, `Top set weight, reps and volume, ${n} sessions`);
+
+  // Panel names, in the quietest type on the card, so neither panel has to be worked out.
+  out += `<text class="chart__panel" x="${pad.left}" y="14">Heaviest set · reps over each point</text>`;
+  out += `<text class="chart__panel" x="${pad.left}" y="${(wBase + gap - 9).toFixed(1)}">Volume</text>`;
+
+  out += gridBlock(wAxis.ticks, wy, { left: pad.left, right: width - pad.right });
+  out += gridBlock(vAxis.ticks, vy, { left: pad.left, right: width - pad.right, format: compactNum });
+  out += `<line class="chart__baseline" x1="${pad.left}" y1="${vBase}" x2="${width - pad.right}" y2="${vBase}" />`;
+
+  // Bars first, they are the background of the column.
+  const barW = Math.max(3, Math.min(20, slot * 0.6));
+  series.forEach((p, i) => {
+    const left = (cx(i) - barW / 2).toFixed(1);
+    const pre = toDisplay(p.prescribedKg);
+    const total = toDisplay(p.volumeKg);
+    const hPre = vBase - vy(pre);
+    out +=
+      `<rect class="chart__bar ${p.isDeload ? 'is-deload' : p.beat ? 'is-beat' : 'is-prescribed'}" x="${left}" ` +
+      `y="${vy(pre).toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, hPre).toFixed(1)}" rx="3" />`;
+    if (p.extraKg > 0) {
+      const top = vy(total);
+      out +=
+        `<rect class="chart__bar is-extra" x="${left}" y="${top.toFixed(1)}" width="${barW.toFixed(1)}" ` +
+        `height="${Math.max(1, vy(pre) - top).toFixed(1)}" rx="3" />`;
+    }
+    if (focused(focus, p.sessionId)) {
+      const top = vy(total);
+      out +=
+        `<rect class="chart__focusbar" x="${(cx(i) - barW / 2 - 3).toFixed(1)}" y="${(top - 3).toFixed(1)}" ` +
+        `width="${(barW + 6).toFixed(1)}" height="${Math.max(6, vBase - top + 6).toFixed(1)}" rx="5" />`;
+    }
+  });
+
+  // The weight line, a segment at a time so each can say what it led to.
+  for (let i = 1; i < n; i += 1) {
+    const from = series[i - 1];
+    const to = series[i];
+    const cls = from.isDeload || to.isDeload ? 'is-deload' : to.beat === 'weight' || to.beat === 'reps' ? 'is-progress' : 'is-current';
+    out +=
+      `<path class="chart__line ${cls}" d="M${cx(i - 1).toFixed(1)} ${wy(weightOf(from)).toFixed(1)} ` +
+      `L${cx(i).toFixed(1)} ${wy(weightOf(to)).toFixed(1)}" />`;
+  }
+
+  series.forEach((p, i) => {
+    const x = cx(i);
+    const y = wy(weightOf(p));
+    if (p.isDeload) {
+      out += `<rect class="chart__mark is-deload" x="${(x - 3.5).toFixed(1)}" y="${(y - 3.5).toFixed(1)}" width="7" height="7" />`;
+    } else if (p.beat === 'weight' || p.beat === 'reps') {
+      out += `<circle class="chart__mark is-progress" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" />`;
+    } else {
+      out += `<circle class="chart__mark is-current" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3" />`;
+    }
+  });
+
+  // Reps over the points, newest first, skipping any that would touch the one already placed. The
+  // newest is always labelled: it is the number somebody is about to try to beat.
+  const minGap = 22;
+  let lastX = Infinity;
+  for (let i = n - 1; i >= 0; i -= 1) {
+    const x = cx(i);
+    if (lastX - x < minGap) continue;
+    lastX = x;
+    const p = series[i];
+    out +=
+      `<text class="chart__reps${p.beat === 'reps' || p.beat === 'weight' ? ' is-progress' : ''}" ` +
+      `x="${x.toFixed(1)}" y="${(wy(weightOf(p)) - 9).toFixed(1)}" text-anchor="middle">${esc(p.reps)}</text>`;
+  }
+
+  series.forEach((p, i) => {
+    if (focused(focus, p.sessionId)) out += focusMark(cx(i), wy(weightOf(p)), wBase, { radius: 8 });
+  });
+
+  const firstDeload = series.find((p) => p.isDeload);
+  out += `<text class="chart__axis" x="${pad.left}" y="${height - 6}">${esc(shortDay(series[0].date))}</text>`;
+  if (firstDeload) {
+    out += `<text class="chart__note" x="${(pad.left + plotW / 2).toFixed(1)}" y="${height - 6}" text-anchor="middle">Dashed is a planned deload</text>`;
+  }
+  out += `<text class="chart__axis" x="${width - pad.right}" y="${height - 6}" text-anchor="end">${esc(shortDay(series[n - 1].date))}</text>`;
+  out += '</svg>';
+  container.innerHTML = out;
+}

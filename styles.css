@@ -6334,3 +6334,227 @@ button.worknav__row:active {
     transform: translateY(1px);
   }
 }
+
+/* ---------------------------------------------------------------- progressive overload
+ *
+ * js/charts.js renderOverloadChart and js/overload-view.js. What moved is carried by weight and
+ * size, per the encoding rules: --progress is the "a value that improved" token, a 3px stroke and a
+ * larger dot, and the word under the card. Never the hue alone, since --progress and --accent-data
+ * are close by measurement. */
+.chart__line.is-progress {
+  stroke: var(--progress);
+  stroke-width: 3.5;
+  --glow-tint: color-mix(in srgb, var(--progress) var(--glow-strength-rest), transparent);
+  filter: drop-shadow(0 0 var(--glow-radius-rest) var(--glow-tint));
+}
+
+.chart__mark.is-progress {
+  fill: var(--progress);
+  stroke: var(--surface-base);
+  stroke-width: 1.5;
+}
+
+.chart__bar.is-beat {
+  fill: var(--progress);
+  --glow-tint: color-mix(in srgb, var(--progress) var(--glow-strength-rest), transparent);
+  filter: drop-shadow(0 0 var(--glow-radius-rest) var(--glow-tint));
+}
+
+.chart__panel {
+  fill: var(--text-secondary);
+  font-family: var(--font);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  filter: none;
+}
+
+/* The rep count over a point. Text, so no glow, and --text-primary so it reads off the line rather
+ * than as part of it. A rep count that went up says so by weight as well as by the stroke under it. */
+.chart__reps {
+  fill: var(--text-primary);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  filter: none;
+}
+
+.chart__reps.is-progress {
+  font-weight: 800;
+}
+
+.overload__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0 var(--s-1);
+  list-style: none;
+}
+
+.overload__row {
+  display: grid;
+  grid-template-columns: 3.6rem 1fr auto;
+  grid-template-areas:
+    'day top vol'
+    '. sets tag';
+  column-gap: var(--s-2);
+  row-gap: 2px;
+  align-items: baseline;
+  padding: var(--s-2) 0;
+  border-top: 1px solid var(--divider);
+}
+
+.overload__row:first-child {
+  border-top: 0;
+}
+
+.overload__day {
+  grid-area: day;
+  color: var(--text-secondary);
+  font-size: var(--t-small);
+}
+
+.overload__top {
+  grid-area: top;
+  color: var(--text-primary);
+  font-size: var(--t-body);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.overload__x {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.overload__vol {
+  grid-area: vol;
+  justify-self: end;
+  color: var(--text-secondary);
+  font-size: var(--t-small);
+  white-space: nowrap;
+}
+
+.overload__sets {
+  grid-area: sets;
+  color: var(--text-secondary);
+  font-size: var(--t-small);
+}
+
+.overload__tag {
+  grid-area: tag;
+  justify-self: end;
+  color: var(--text-secondary);
+  font-size: var(--t-small);
+  white-space: nowrap;
+}
+
+.overload__tag.is-progress {
+  color: var(--progress);
+  font-weight: 700;
+}
+
+/* ---------------------------------------------------------------- the lift's chart, on the set line
+ *
+ * One of its kind on screen, so it takes the glass every quiet control wears, round, with the
+ * glyph in --accent-data: cyan is what data means in this app, and this is the door to it. The
+ * glyph's strokes glow, which the glow rule allows on strokes and which nothing else on the set
+ * line does, so it reads as the one thing up there that opens something. Selected means filled:
+ * open, it takes --surface-raised and its rim exactly as a chosen chip does. */
+.chartjump {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 1px solid var(--glass-edge);
+  border-top-color: var(--glass-rim);
+  border-radius: 999px;
+  color: var(--accent-data);
+  background: var(--glass), var(--chrome-face);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.06),
+    0 8px 18px -12px rgb(0 0 0 / 0.9),
+    0 0 16px -6px color-mix(in srgb, var(--accent-data) 45%, transparent);
+  cursor: pointer;
+  transition:
+    transform 260ms var(--spring),
+    filter 160ms ease,
+    box-shadow 200ms ease;
+}
+
+.chartjump[hidden] {
+  display: none;
+}
+
+/* The 44px the thumb is owed, past the 40px of ink. */
+.chartjump::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 999px;
+}
+
+.chartjump__glyph {
+  width: 22px;
+  height: 22px;
+  overflow: visible;
+}
+
+.chartjump__bars {
+  stroke: var(--accent-data-dim);
+}
+
+.chartjump__line {
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent-data) 70%, transparent));
+}
+
+.chartjump__dot {
+  fill: var(--progress);
+  stroke: none;
+}
+
+.chartjump:active {
+  background: var(--chrome-face-press);
+  transform: scale(0.92);
+  filter: brightness(0.9);
+  transition-duration: 90ms;
+}
+
+.chartjump.is-open {
+  border-color: var(--surface-raised-rim);
+  background: var(--gloss), linear-gradient(180deg, var(--surface-raised-rim) 0%, var(--surface-raised) 40%, var(--surface-raised-shade) 100%);
+  color: var(--text-primary);
+}
+
+.chartjump:focus-visible {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chartjump {
+    transition: none;
+  }
+
+  .chartjump:active {
+    transform: none;
+  }
+}
+
+/* The panel. The card is the same veiled chart card Progress uses; the panel only gives it the
+ * fixed height column every other state of this screen scrolls inside. */
+.liftchart .chart {
+  margin: 0;
+}
+
+.liftchart__all {
+  text-decoration: none;
+}
+
+.liftchart__all[hidden] {
+  display: none;
+}
