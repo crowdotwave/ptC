@@ -33,7 +33,7 @@ import {
 } from './js/emom.js';
 import { mountEmomView, drawEmom, readyEmom, emomSummary } from './js/emom-view.js';
 import { createCountdown, windowCues, cueKey } from './js/countdown.js';
-import { openSession, replaySession, loadSessions } from './js/session.js';
+import { openSession, replaySession, loadSessions, sessionDuration } from './js/session.js';
 import { FEELINGS, composeNote, parseNote } from './js/feel.js';
 import { NO_PROGRAM_YET } from './js/program-view.js';
 import { publishSync } from './js/sync-status.js';
@@ -825,6 +825,8 @@ function renderDone() {
     .filter((row) => row.logMode === 'weight_reps')
     .reduce((total, row) => total + row.weightKg * row.reps, 0);
 
+  const duration = sessionDuration(state.logged);
+
   // Only a session with something in it is a success, and only a success gets the green. An
   // empty card is an invitation to start, so it keeps the neutral edge every other card has.
   ui.done.dataset.tone = sets ? 'done' : 'empty';
@@ -837,7 +839,10 @@ function renderDone() {
     : isEmomDay()
       ? emomSummary(state.emom.block)
       : `${sets} working ${sets === 1 ? 'set' : 'sets'}${extra ? `, ${extra} added` : ''}, ` +
-        `${Math.round(toDisplay(volume)).toLocaleString()} ${unit()} moved.`;
+        `${Math.round(toDisplay(volume)).toLocaleString()} ${unit()} moved` +
+        // First set to last, so it reads as the session's length rather than how long the screen
+        // was open. Left off when there is nothing to measure between, a single set.
+        `${duration ? ` in ${duration}` : ''}.`;
 
   // Only a session with something in it gets asked how it felt. "How did that feel?" under
   // "Nothing logged yet" is the app asking about a workout that did not happen.
@@ -1453,6 +1458,7 @@ function logEmomWindow(minute) {
     logMode: 'bodyweight_reps',
     isWarmup: false,
     isExtra: minute.extra === true,
+    loggedAt: record.logged_at,
     previousBest: state.best.get(item.exercise_id),
   });
 
@@ -1655,6 +1661,7 @@ function logSet({ count = null } = {}) {
     logMode: entry.logMode,
     isWarmup: entry.isWarmup,
     isExtra: entry.isExtra === true,
+    loggedAt: record.logged_at,
     // Undo has to put this back. A record that was taken back must stop being a record, or
     // the next real one never fires.
     previousBest,
@@ -2391,6 +2398,7 @@ async function openDayOn(day, sessions, session) {
       logMode: 'bodyweight_reps',
       isWarmup: false,
       isExtra: row.is_extra === true,
+      loggedAt: row.logged_at,
       previousBest: null,
     }));
     state.cursor = 0;

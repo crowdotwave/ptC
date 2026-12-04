@@ -185,6 +185,7 @@ export function replaySession(plan, rows, best = new Map()) {
       logMode: entry.logMode,
       isWarmup: row.is_warmup === true,
       isExtra: row.is_extra === true,
+      loggedAt: row.logged_at,
       previousBest,
     });
 
@@ -222,6 +223,26 @@ function resumeAt(plan, claimed, last) {
   }
   const { index } = nextAfter(plan, plan.indexOf(last), isOpen);
   return index === -1 ? plan.length : index;
+}
+
+/**
+ * How long a session took, from the first set logged to the last, as words for the end card.
+ *
+ * First set to last rather than open to close, because those are the two moments the app actually
+ * saw. Opening the screen in the car park and leaving the phone on the bench afterwards are not
+ * training, and a session row's own timestamps would count both. Warmups are in the span, since
+ * they are part of the time somebody spent. Null when there is no span worth saying: one set, or
+ * everything inside a minute.
+ */
+export function sessionDuration(logged) {
+  const times = logged.map((row) => Date.parse(row.loggedAt)).filter(Number.isFinite);
+  if (times.length < 2) return null;
+  const minutes = Math.round((Math.max(...times) - Math.min(...times)) / 60000);
+  if (minutes < 1) return null;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (!hours) return `${minutes} min`;
+  return rest ? `${hours} h ${rest} min` : `${hours} h`;
 }
 
 /**

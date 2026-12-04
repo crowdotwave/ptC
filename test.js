@@ -48,6 +48,7 @@ import {
   // js/import-program.js already exports a summarise, for a workbook rather than a session.
   summarise as summariseSessions,
   retractionOf,
+  sessionDuration,
 } from './js/session.js';
 import { renderHistory, summaryLine, discardedMessage } from './js/session-view.js';
 import { renderDraft, setField, setMode } from './js/import-ui.js';
@@ -6820,6 +6821,22 @@ test('durations read as minutes and seconds', () => {
 // ------------------------------------------------------------------ report
 
 await Promise.all(pending);
+
+// ------------------------------------------------------------------ session duration
+
+test('session duration runs from the first set logged to the last, in any order', () => {
+  const at = (iso) => ({ loggedAt: iso });
+  eq(sessionDuration([at('2026-12-03T10:48:00Z'), at('2026-12-03T10:00:00Z'), at('2026-12-03T10:20:00Z')]), '48 min');
+  eq(sessionDuration([at('2026-12-03T10:00:00Z'), at('2026-12-03T11:05:00Z')]), '1 h 5 min');
+  eq(sessionDuration([at('2026-12-03T10:00:00Z'), at('2026-12-03T12:00:00Z')]), '2 h');
+});
+
+test('session duration says nothing for one set or a span under a minute', () => {
+  eq(sessionDuration([]), null);
+  eq(sessionDuration([{ loggedAt: '2026-12-03T10:00:00Z' }]), null);
+  eq(sessionDuration([{ loggedAt: '2026-12-03T10:00:00Z' }, { loggedAt: '2026-12-03T10:00:20Z' }]), null);
+  eq(sessionDuration([{ loggedAt: '2026-12-03T10:00:00Z' }, { loggedAt: undefined }]), null);
+});
 
 const passed = results.filter((r) => r.ok).length;
 const failed = results.filter((r) => !r.ok);
