@@ -494,6 +494,12 @@ Requirements:
 - `pickDay` suggests the day trained longest ago (the trainer's order breaks ties, so a rotation
   done in order still goes in order), and a session exists the moment the first set is logged. So anything that reloads mid workout has to check for an open session first, or
   back and chest becomes shoulders.
+- **Each day chip says how long since that day was last trained**, in hours up to four days and in
+  days after that, so the choice of day can be made on recovery. It is read off the lifts on the
+  day (`js/since.js`), not off `sessions.day_index`, because a day_index only means something inside
+  its own assignment and a rebuilt program renumbers days: Chris's three day split became two in
+  0029, and every old leg session is filed under a day_index the new program does not have. The
+  session on screen is left out, so mid workout it still says how long since the last time.
 - **The order of the lifts is the trainer's intent, not a queue.** A rack is taken or somebody is
   sitting on the machine, so the lift that comes next is routinely not the lift that can be done
   next. The whole day is one tap from the logging screen, from a chip top left carrying the day's

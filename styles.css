@@ -971,6 +971,16 @@ button {
   background: var(--chrome-face);
 }
 
+/* How long since the day was last trained, on the same line as its name. Inline rather than a
+ * second line, because this row is scanned and a taller chip is a taller band in the top third. The
+ * name is the chip; the hours are secondary text at normal weight so the two never compete. */
+.daypicker__since:not(:empty) {
+  margin-left: var(--s-1);
+  color: var(--text-secondary);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
 .daypicker__item:active,
 .sections__item:active {
   background: var(--chrome-face-press);
@@ -3822,7 +3832,7 @@ button.row:active {
   color: var(--accent-data);
   text-decoration: none;
   border-bottom: 1px solid var(--accent-data-dim);
-  margin-left: var(--s-2);
+  margin-left: var(--s-1);
 }
 
 .navlink:hover {

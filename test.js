@@ -7,6 +7,7 @@
 //
 // No build step and no test runner, in line with the rest of the app. Open test.html.
 
+import { lastTrainedAt, sinceLabel } from './js/since.js';
 import { activeSetLogs, lastPerformance, bestEstimated1rm, epley1rm, topSet } from './js/history.js';
 import { holdTicks, nextHoldInterval, HOLD_DELAY_MS, HOLD_FLOOR_MS, HOLD_START_MS } from './js/hold.js';
 import { openingWeight, openingCopy, EMPTY_BARBELL_KG } from './js/prefill.js';
@@ -6836,6 +6837,48 @@ test('session duration says nothing for one set or a span under a minute', () =>
   eq(sessionDuration([{ loggedAt: '2026-12-03T10:00:00Z' }]), null);
   eq(sessionDuration([{ loggedAt: '2026-12-03T10:00:00Z' }, { loggedAt: '2026-12-03T10:00:20Z' }]), null);
   eq(sessionDuration([{ loggedAt: '2026-12-03T10:00:00Z' }, { loggedAt: undefined }]), null);
+});
+
+test('hours since reads the lifts, not the day_index the session was filed under', async () => {
+  const legs = { day_index: 1, items: [{ exercise_id: 'squat' }, { exercise_id: 'press' }] };
+  // An old shoulder session filed under a day_index that now means something else entirely.
+  const sessions = [
+    { id: 'a', day_index: 2 },
+    { id: 'b', day_index: 0 },
+    { id: 'c', day_index: 7 },
+  ];
+  const rows = {
+    a: [{ id: 'r1', exercise_id: 'squat', logged_at: '2026-12-01T10:00:00Z' }],
+    b: [{ id: 'r2', exercise_id: 'bench', logged_at: '2026-12-02T10:00:00Z' }],
+    c: [{ id: 'r3', exercise_id: 'press', logged_at: '2026-12-03T10:00:00Z' },
+        { id: 'r4', exercise_id: 'press', logged_at: '2026-12-03T10:20:00Z' }],
+  };
+  const rowsFor = async (session) => rows[session.id];
+  eq(await lastTrainedAt(legs, sessions, rowsFor), Date.parse('2026-12-03T10:20:00Z'), 'newest set wins');
+  eq(await lastTrainedAt(legs, sessions, rowsFor, { exclude: 'c' }), Date.parse('2026-12-01T10:00:00Z'),
+    'the session on screen is skipped');
+  eq(await lastTrainedAt({ items: [{ exercise_id: 'curl' }] }, sessions, rowsFor), null, 'never trained');
+});
+
+test('hours since ignores a set that was undone', async () => {
+  const day = { items: [{ exercise_id: 'squat' }] };
+  const rows = {
+    a: [{ id: 'r1', exercise_id: 'squat', logged_at: '2026-12-01T10:00:00Z' }],
+    b: [{ id: 'r2', exercise_id: 'squat', logged_at: '2026-12-04T10:00:00Z' },
+        { id: 'r3', exercise_id: 'squat', logged_at: '2026-12-04T10:01:00Z', supersedes_id: 'r2', is_void: true }],
+  };
+  const at = await lastTrainedAt(day, [{ id: 'a' }, { id: 'b' }], async (s) => rows[s.id]);
+  eq(at, Date.parse('2026-12-01T10:00:00Z'));
+});
+
+test('hours since prints hours up to four days, then days', () => {
+  const now = Date.parse('2026-12-05T12:00:00Z');
+  const hoursAgo = (h) => now - h * 3_600_000;
+  eq(sinceLabel(null, now), 'Not yet');
+  eq(sinceLabel(hoursAgo(0.5), now), 'Under 1h ago');
+  eq(sinceLabel(hoursAgo(49.9), now), '49h ago');
+  eq(sinceLabel(hoursAgo(95), now), '95h ago');
+  eq(sinceLabel(hoursAgo(130), now), '5 days ago');
 });
 
 const passed = results.filter((r) => r.ok).length;

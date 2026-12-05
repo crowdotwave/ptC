@@ -43,6 +43,7 @@ import { overloadHeadline, overloadCaption, renderOverloadList } from './js/over
 import { trackFill } from './js/track.js';
 import { restReading, adjustedRest, clockText, REST_MIN_SECONDS, REST_MAX_SECONDS } from './js/rest.js';
 import { isPending, overviewRows, renderOverview, positionLine, liftRuns } from './js/workout-view.js';
+import { lastTrainedAt, sinceLabel } from './js/since.js';
 import { swappedItem, programmed, swapSlot, swapsFromRows, recentSwaps, swapChoices } from './js/swap.js';
 import { ISO_LEAD_MS, isoMarks, isoReading, isoSeconds, isoClock, isoLine, isoSparks } from './js/iso.js';
 import {
@@ -2277,10 +2278,39 @@ function renderDayPicker(snapshot, sessions) {
       const label = dayTitle(day);
       return (
         `<button type="button" class="button-secondary daypicker__item${on ? ' is-on' : ''}" ` +
-        `data-day="${day.day_index}"${on ? ' aria-current="true"' : ''}>${escapeText(label)}</button>`
+        `data-day="${day.day_index}"${on ? ' aria-current="true"' : ''}>${escapeText(label)} ` +
+        `<span class="daypicker__since" data-since="${day.day_index}"></span></button>`
       );
     })
     .join('');
+  fillSince(snapshot, sessions);
+}
+
+/**
+ * How long since each day was last trained, written into its chip once the reads come back.
+ *
+ * After the chips are drawn rather than before, so the picker is never waiting on a read to be
+ * tappable. The session on screen is left out: mid workout the question is how long since the last
+ * time, not how long since the set just logged. Not shown on a past day, where "ago" would be
+ * measured from the wrong now.
+ */
+let sinceToken = 0;
+async function fillSince(snapshot, sessions) {
+  const token = ++sinceToken;
+  if (state.past) return;
+  const rowsFor = (session) => state.storage.query('set_logs', { session_id: session.id });
+  const exclude = state.sessionRecord?.id ?? null;
+  for (const day of sortedDays(snapshot)) {
+    let text;
+    try {
+      text = sinceLabel(await lastTrainedAt(day, sessions, rowsFor, { exclude }));
+    } catch {
+      return;
+    }
+    if (token !== sinceToken) return;
+    const slot = ui.dayPicker.querySelector(`[data-since="${day.day_index}"]`);
+    if (slot) slot.textContent = text;
+  }
 }
 
 const escapeText = (v) =>

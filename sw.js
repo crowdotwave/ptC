@@ -111,6 +111,7 @@ const SHELL = [
   'js/past.js',
   'js/session-volume.js',
   'js/session.js',
+  'js/since.js',
   'js/snapshot.js',
   'js/split-palette.js',
   'js/stalled.js',
