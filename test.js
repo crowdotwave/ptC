@@ -4216,6 +4216,14 @@ test('the header line is a position and never a score', () => {
   eq(positionLine([]), 'No lifts in this day');
 });
 
+test('the header counts a superset as one lift, the way the list numbers it', () => {
+  const row = (group, isCurrent = false) => ({ group, isCurrent, shown: false });
+  const rows = [row('1'), row('2'), row('3A'), row('3B'), row('4'), row('5'), row('6'), row('7', true), row('8'), row('9')];
+  eq(positionLine(rows), 'Lift 7 of 9');
+  eq(positionLine([row('1'), row('2A', true), row('2B')]), 'Lift 2 of 2', 'either half of the superset is the same lift');
+  eq(positionLine([row(null), row(null, true)]), 'Lift 2 of 2', 'unlabelled rows each count');
+});
+
 test('the lift being done is the one that fills, and it is the only one', () => {
   const markup = renderOverview(overviewRows(dayOf(), 0));
   eq(markup.match(/is-now/g).length, 1);

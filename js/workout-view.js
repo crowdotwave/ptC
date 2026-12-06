@@ -19,7 +19,7 @@
 // nothing about what has been logged, which is most of what this one has to say, and the two
 // answer different questions: one is the program, this is today.
 
-import { targetLine } from './program.js';
+import { targetLine, parseGroup } from './program.js';
 import { sortedItems } from './snapshot.js';
 
 const esc = (v) =>
@@ -171,6 +171,10 @@ export function stateLine(row) {
  * can ever reach. js/program-view.js counts the same two things separately for the same reason, and
  * this borrows its words for a day that is all instruction: a long run day is not "no lifts", it is
  * a day whose one row is not a lift.
+ *
+ * Counts the trainer's numbers, not rows, so a superset is one lift. The list under the chip prints
+ * the group label, and 3A and 3B are both "3" there: counting them as two put the header one ahead
+ * of the list for every lift after the superset ("Lift 8 of 10" on the row numbered 7).
  */
 export function positionLine(rows) {
   const lifts = rows.filter((row) => !row.shown);
@@ -178,8 +182,13 @@ export function positionLine(rows) {
     const shown = rows.length;
     return shown ? `${shown} not logged` : 'No lifts in this day';
   }
-  const at = lifts.findIndex((row) => row.isCurrent) + 1;
-  return at ? `Lift ${at} of ${lifts.length}` : `${lifts.length} lift${lifts.length === 1 ? '' : 's'}`;
+  // A row with no label is a lift of its own.
+  const keys = lifts.map((row, i) => parseGroup(row.group).group ?? `#${i}`);
+  const stations = [...new Set(keys)];
+  const current = lifts.findIndex((row) => row.isCurrent);
+  const at = current >= 0 ? stations.indexOf(keys[current]) + 1 : 0;
+  const total = stations.length;
+  return at ? `Lift ${at} of ${total}` : `${total} lift${total === 1 ? '' : 's'}`;
 }
 
 function renderRow(row) {
