@@ -8,6 +8,8 @@
 // No build step and no test runner, in line with the rest of the app. Open test.html.
 
 import { lastTrainedAt, sinceLabel } from './js/since.js';
+import { keyLiftCard, programLifts } from './js/key-lifts.js';
+import { changeLine, topLine } from './js/key-lifts-view.js';
 import { activeSetLogs, lastPerformance, bestEstimated1rm, epley1rm, topSet } from './js/history.js';
 import { holdTicks, nextHoldInterval, HOLD_DELAY_MS, HOLD_FLOOR_MS, HOLD_START_MS } from './js/hold.js';
 import { openingWeight, openingCopy, EMPTY_BARBELL_KG } from './js/prefill.js';
@@ -6888,6 +6890,59 @@ test('hours since prints hours up to four days, then days', () => {
   eq(sinceLabel(hoursAgo(95), now), '95h ago');
   eq(sinceLabel(hoursAgo(130), now), '5 days ago');
 });
+
+{
+  const day = (n) => new Date(Date.UTC(2026, 11, n)).toISOString();
+  const now = Date.parse(day(30));
+  const load = (points) => ({
+    exerciseId: 'press',
+    overload: { series: points.map(([d, weightKg, reps, beat = null]) => ({ date: day(d), weightKg, reps, beat, isDeload: false })) },
+    reps: { series: [] },
+  });
+
+  test('key lift card: more reps at the same weight is moving, and says how many', () => {
+    const card = keyLiftCard(load([[10, 20, 8], [13, 20, 10, 'reps'], [16, 20, 12, 'reps']]), { now });
+    eq(card.status, 'moving');
+    eq(card.top, { weightKg: 20, reps: 12 });
+    eq(card.change, { kind: 'reps', reps: 4, atKg: 20 });
+    eq(card.spark.length, 3);
+  });
+
+  test('key lift card: three sessions with nothing moved is stalled', () => {
+    const card = keyLiftCard(load([[1, 20, 12, null], [5, 25, 8, 'weight'], [9, 25, 8], [13, 25, 7], [17, 25, 8]]), { now });
+    eq(card.status, 'stalled');
+    eq(card.change.kind, 'weight', 'the window starts before the weight went up');
+  });
+
+  test('key lift card: one session is new, two with nothing moved is holding, not stalled', () => {
+    eq(keyLiftCard(load([[10, 20, 8]]), { now }).status, 'new');
+    eq(keyLiftCard(load([[10, 20, 8], [13, 20, 8]]), { now }).status, 'holding');
+  });
+
+  test('key lift card: a bodyweight lift reads off its top set reps', () => {
+    const card = keyLiftCard({
+      exerciseId: 'pullup',
+      overload: { series: [] },
+      reps: { series: [{ date: day(10), topReps: 5 }, { date: day(14), topReps: 7 }] },
+    }, { now });
+    eq(card.kind, 'reps');
+    eq(card.status, 'moving');
+    eq(topLine(card), '7 reps');
+    eq(changeLine(card).startsWith('+2 reps since'), true);
+  });
+
+  test('key lift card: a hold has no card', () => {
+    eq(keyLiftCard({ exerciseId: 'h', overload: { series: [] }, reps: { series: [] } }, { now }), null);
+  });
+
+  test('key lifts offered are the program lifts with history, in program order, no holds', () => {
+    const snapshot = { days: [
+      { day_index: 1, items: [{ exercise_id: 'squat', order_index: 0 }, { exercise_id: 'hold', order_index: 1, log_mode: 'time_hold' }] },
+      { day_index: 0, items: [{ exercise_id: 'bench', order_index: 1 }, { exercise_id: 'pullup', order_index: 0, log_mode: 'bodyweight_reps' }, { exercise_id: 'fly', order_index: 2 }] },
+    ] };
+    eq(programLifts(snapshot, new Set(['squat', 'hold', 'bench', 'pullup'])), ['pullup', 'bench', 'squat']);
+  });
+}
 
 const passed = results.filter((r) => r.ok).length;
 const failed = results.filter((r) => !r.ok);

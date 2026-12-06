@@ -41,6 +41,8 @@ import {
 } from './js/charts.js';
 import { overloadHeadline, overloadCaption, renderOverloadList } from './js/overload-view.js';
 import { buildSessionVolume } from './js/session-volume.js';
+import { keyLiftCard, programLifts } from './js/key-lifts.js';
+import { renderKeyLifts } from './js/key-lifts-view.js';
 
 const el = (id) => document.getElementById(id);
 const state = {
@@ -82,6 +84,13 @@ const state = {
   // else on this screen, and it defaults to false so a bug that forgets to set it withholds a
   // control rather than offering one that cannot work.
   isSelf: false,
+  // The key lifts overview. `keyPool` is every lift it can offer, `keyCards` the built card for
+  // each lift in the pool that has one, and `keyChosen` the ids picked to show (null means all of
+  // the pool, which is what a first visit gets). Built once with the grid, redrawn on a unit toggle.
+  keyPool: [],
+  keyCards: new Map(),
+  keyChosen: null,
+  keyChoosing: false,
 };
 
 function setCopy(id, text) {
@@ -366,7 +375,90 @@ function redraw() {
   // pounds. The grid itself is still not redrawn: it holds a scroll position and carries no
   // weights, so a unit toggle has nothing to say to it.
   drawReadout();
+  drawKeyLifts();
   if (state.data) render();
+}
+
+// ------------------------------------------------------------------ key lifts
+//
+// Which lifts show is a reading preference, so it lives on this device under the client being read
+// rather than in the schema: a trainer choosing what to watch on a client's screen is not editing
+// that client's program. Unknown ids in storage are ignored, so a lift taken off the program just
+// stops showing.
+
+const keyStoreKey = () => `ptc.keyLifts.${state.client.id}`;
+
+function loadKeyChosen() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(keyStoreKey()));
+    return Array.isArray(raw) ? new Set(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveKeyChosen() {
+  try {
+    localStorage.setItem(keyStoreKey(), JSON.stringify([...state.keyChosen]));
+  } catch {
+    // Storage full or blocked: the choice lasts this visit, which is still a working screen.
+  }
+}
+
+function liftName(id) {
+  if (state.exercises.get(id)?.name) return state.exercises.get(id).name;
+  for (const day of state.liftSnapshot?.days ?? []) {
+    const item = (day.items ?? []).find((i) => i.exercise_id === id);
+    if (item?.exercise?.name) return item.exercise.name;
+  }
+  return 'Lift';
+}
+
+function mountKeyLifts(sessions, logs, assignments) {
+  const done = new Set(activeSetLogs(logs).filter((r) => !r.is_warmup).map((r) => r.exercise_id));
+  const now = Date.now();
+  for (const id of programLifts(state.liftSnapshot, done)) {
+    const progression = buildProgression({ setLogs: logs, sessions, assignments, exerciseId: id });
+    const card = keyLiftCard(progression, { now });
+    if (card) state.keyCards.set(id, card);
+  }
+  state.keyPool = [...state.keyCards.keys()];
+  state.keyChosen = loadKeyChosen();
+  el('key-lifts').hidden = state.keyPool.length === 0;
+  drawKeyLifts();
+
+  el('key-lifts-edit').addEventListener('click', () => {
+    state.keyChoosing = !state.keyChoosing;
+    drawKeyLifts();
+  });
+  el('key-lifts-body').addEventListener('change', (event) => {
+    const box = event.target.closest('[data-keylift]');
+    if (!box) return;
+    const chosen = new Set(state.keyChosen ?? state.keyPool);
+    if (box.checked) chosen.add(box.dataset.keylift);
+    else chosen.delete(box.dataset.keylift);
+    state.keyChosen = chosen;
+    saveKeyChosen();
+  });
+  el('key-lifts-body').addEventListener('click', async (event) => {
+    const card = event.target.closest('[data-lift]');
+    if (!card) return;
+    await selectExercise(card.dataset.lift);
+    el('exercise-name').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}
+
+function drawKeyLifts() {
+  if (!state.keyPool.length) return;
+  const chosen = state.keyChosen ?? new Set(state.keyPool);
+  el('key-lifts-edit').textContent = state.keyChoosing ? 'Done' : 'Choose';
+  el('key-lifts-body').innerHTML = renderKeyLifts({
+    choosing: state.keyChoosing,
+    pool: state.keyPool.map((id) => ({ id, name: liftName(id), on: chosen.has(id) })),
+    cards: state.keyPool
+      .filter((id) => chosen.has(id))
+      .map((id) => ({ card: state.keyCards.get(id), name: liftName(id) })),
+  });
 }
 
 // ------------------------------------------------------------------ consistency
@@ -927,6 +1019,7 @@ async function main() {
   state.liftSnapshot = (await currentAssignment(storage, state.client.id))?.snapshot ?? null;
 
   mountLiftPicker();
+  mountKeyLifts(sessions, logs, assignments);
 
   if (!state.liftList.length) {
     el('exercise-name').textContent = 'Nothing logged yet';

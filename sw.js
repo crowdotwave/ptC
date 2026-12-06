@@ -92,6 +92,8 @@ const SHELL = [
   'js/import-program.js',
   'js/import-ui.js',
   'js/iso.js',
+  'js/key-lifts-view.js',
+  'js/key-lifts.js',
   'js/library.js',
   'js/lift-picker.js',
   'js/nav.js',

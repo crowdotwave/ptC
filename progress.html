@@ -26,6 +26,17 @@
            card is most of a phone screen tall. -->
       <p class="context__who" id="client-name" hidden></p>
 
+      <!-- Every main lift at once, one small card each on its own scale, answering "is everything
+           still moving" without tapping through the picker. A card opens that lift's full charts
+           further down. Which lifts show is chosen here and kept on this device. -->
+      <section class="chart keylifts" id="key-lifts" aria-labelledby="key-lifts-title" hidden>
+        <div class="keylifts__head">
+          <h2 class="chart__title" id="key-lifts-title">Key lifts</h2>
+          <button type="button" class="button-secondary keylifts__edit" id="key-lifts-edit">Choose</button>
+        </div>
+        <div id="key-lifts-body"></div>
+      </section>
+
       <!-- The centrepiece, and the only client wide thing on this screen. Everything below it is
            scoped to one lift, which is why it holds the h1 and the lift name below is an h2.
            Rendered once, outside render(), because this screen redraws on every unit toggle and

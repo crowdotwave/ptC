@@ -772,6 +772,17 @@ Body weight and body measurements are opt-in per client, off by default, and nev
 on a shareable export card. This is both an ethical requirement and the product
 differentiator against every incumbent that leads with weight loss.
 
+**Key lifts lead the progress screen.** The lift charts answer "how is this one lift going", one
+lift at a time behind a picker, and the question somebody opens the screen with is "are all my main
+lifts still moving". So the top of the screen is one small card per lift (`js/key-lifts.js`,
+`js/key-lifts-view.js`): the last top set as lifted, an estimated 1RM line on that lift's own scale
+(never a shared axis, which turns every small lift into a flat line), what changed in the last eight
+weeks in words, and a status. Moving is more weight or reps in one of the last three sessions;
+stalled is three in a row with nothing moved, and is the only one that gets a fill because it is
+the one to act on. The pool is the current program's weight and bodyweight rep lifts with history;
+which ones show is a reading preference kept in localStorage per client, not in the schema. A card
+opens that lift's charts below.
+
 ## Design direction
 
 **The 2026 refresh, read this first.** The two blocks at the end of `styles.css` headed "2026

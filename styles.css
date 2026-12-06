@@ -6568,3 +6568,153 @@ button.worknav__row:active {
 .liftchart__all[hidden] {
   display: none;
 }
+
+/* ---------------------------------------------------------------- key lifts
+ *
+ * Every main lift at once on the progress screen. Two columns on a phone, so seven lifts are four
+ * rows and the whole question "is everything still moving" fits about one screen. Each card is a
+ * button into that lift's full charts below, so it borrows the chrome face the other choosers use.
+ * The status is said in a word on every card, and colour only repeats it: stalled is the one that
+ * needs acting on, so it is the one that gets a fill. */
+.keylifts__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding-inline: var(--s-1);
+}
+
+.keylifts__edit {
+  min-height: 2rem;
+  padding: var(--s-1) var(--s-3);
+}
+
+.keylifts__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 720px) {
+  .keylifts__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.keylift {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-1);
+  width: 100%;
+  height: 100%;
+  padding: var(--s-3);
+  border: 1px solid var(--chrome-edge-low);
+  border-radius: var(--radius);
+  background: var(--chrome-face);
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.keylift:active {
+  background: var(--chrome-face-press);
+}
+
+.keylift:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.keylift__name {
+  font-size: var(--t-small);
+  font-weight: 600;
+  color: var(--text-secondary);
+  line-height: 1.25;
+}
+
+.keylift__top {
+  font-size: var(--t-body);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.keylift__spark {
+  display: block;
+  width: 100%;
+  height: 28px;
+  overflow: visible;
+}
+
+.keylift__spark polyline {
+  fill: none;
+  stroke: var(--accent-data);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.keylift__spark circle {
+  fill: var(--accent-data);
+}
+
+.keylift__change {
+  font-size: var(--t-small);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.keylift__status {
+  margin-top: auto;
+  padding: 0.125rem var(--s-2);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--flat);
+  border: 1px solid currentColor;
+}
+
+.keylift[data-status='moving'] .keylift__status {
+  color: var(--progress);
+}
+
+.keylift[data-status='new'] .keylift__status {
+  color: var(--muted);
+}
+
+.keylift[data-status='stalled'] .keylift__status {
+  border-color: var(--accent-action);
+  background: var(--accent-action);
+  color: #000;
+}
+
+.keylifts__choose {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.keylifts__option {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: var(--tap);
+  padding-inline: var(--s-1);
+  color: var(--text-primary);
+}
+
+.keylifts__option input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--accent-data);
+}
